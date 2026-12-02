@@ -97,7 +97,8 @@ static void link_receive(bq_trace *t, int srv, const bq_event *ev)
         bq_thread *c = &t->threads[i];
         if (i == srv || c->pid != ev->peer_pid)
             continue;
-        if (c->cur_rcvid == ev->rcvid && c->cur_srv_pid == t->threads[srv].pid) {
+        if (ev->rcvid >= 0 && c->cur_rcvid == ev->rcvid &&
+            (c->cur_srv_pid < 0 || c->cur_srv_pid == t->threads[srv].pid)) {
             cand = i;
             ncand = 1;
             break;
@@ -123,6 +124,30 @@ static void link_receive(bq_trace *t, int srv, const bq_event *ev)
             last->srv = srv;
             last->rcvid = ev->rcvid;
         }
+    }
+}
+
+/* A reply names both ends: the server that sends it (the running thread) and
+ * the client it unblocks. That is the most reliable edge in a QNX trace, so
+ * use it to fill in the server for the client's blocked spans that are still
+ * unlinked (both the open one and the ones that just closed). */
+static void link_reply(bq_trace *t, int srv, const bq_event *ev)
+{
+    if (ev->peer_pid < 0 || ev->peer_tid < 0)
+        return;
+    int ci = bq_thread_find(t, ev->peer_pid, ev->peer_tid);
+    if (ci < 0 || ci == srv)
+        return;
+    bq_thread *c = &t->threads[ci];
+    if ((c->cur_state == BQ_ST_SEND || c->cur_state == BQ_ST_REPLY) && c->cur_srv < 0) {
+        c->cur_srv = srv;
+        c->cur_srv_pid = t->threads[srv].pid;
+    }
+    for (int k = c->nspans - 1; k >= 0; k--) {
+        bq_span *sp = &c->spans[k];
+        if ((sp->state != BQ_ST_SEND && sp->state != BQ_ST_REPLY) || sp->srv >= 0)
+            break;
+        sp->srv = srv;
     }
 }
 
@@ -187,6 +212,7 @@ int bq_trace_apply(bq_trace *t, const bq_event *ev)
         link_receive(t, i, ev);
         break;
     case BQ_EV_REPLY:
+        link_reply(t, i, ev);
         break;
     case BQ_EV_NAME:
         if (ev->name[0])

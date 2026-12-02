@@ -6,7 +6,7 @@
  *   <ts_ns> <cpu> STATE pid=<p> tid=<t> state=<RUNNING|READY|SEND|REPLY|RECEIVE|...> [prio=<n>]
  *   <ts_ns> <cpu> SEND  pid=<p> tid=<t> rcvid=<r> peer=<server pid> [prio=<n>]
  *   <ts_ns> <cpu> RECV  pid=<p> tid=<t> rcvid=<r> peer=<client pid>
- *   <ts_ns> <cpu> REPLY pid=<p> tid=<t> rcvid=<r>
+ *   <ts_ns> <cpu> REPLY pid=<p> tid=<t> [rcvid=<r>] [peer=<client pid> ptid=<client tid>]
  *   <ts_ns> <cpu> NAME  pid=<p> tid=<t> name=<name>
  *   <ts_ns> <cpu> LOST  dur=<ns>
  *   <ts_ns> <cpu> MISS  pid=<p> tid=<t> task=<id> start=<ns> deadline=<ns> done=<ns>
@@ -64,6 +64,7 @@ int bq_text_parse_line(const char *line, bq_event *ev)
     ev->prio = -1;
     ev->rcvid = -1;
     ev->peer_pid = -1;
+    ev->peer_tid = -1;
 
     char *save = NULL;
     char *tok = strtok_r(p, " \t\r\n", &save);
@@ -117,6 +118,7 @@ int bq_text_parse_line(const char *line, bq_event *ev)
         else if (strcmp(k, "prio") == 0) ev->prio = (int)n;
         else if (strcmp(k, "rcvid") == 0) ev->rcvid = (int)n;
         else if (strcmp(k, "peer") == 0) ev->peer_pid = (int)n;
+        else if (strcmp(k, "ptid") == 0) ev->peer_tid = (int)n;
         else if (strcmp(k, "task") == 0) ev->task_id = (int)n;
         else if (strcmp(k, "dur") == 0 || strcmp(k, "start") == 0) ev->a = n;
         else if (strcmp(k, "deadline") == 0) ev->b = n;
@@ -189,7 +191,11 @@ void bq_text_write(FILE *out, const bq_event *ev)
                 ev->rcvid, ev->peer_pid);
         break;
     case BQ_EV_REPLY:
-        fprintf(out, "REPLY pid=%d tid=%d rcvid=%d", ev->pid, ev->tid, ev->rcvid);
+        fprintf(out, "REPLY pid=%d tid=%d", ev->pid, ev->tid);
+        if (ev->rcvid >= 0)
+            fprintf(out, " rcvid=%d", ev->rcvid);
+        if (ev->peer_pid >= 0 && ev->peer_tid >= 0)
+            fprintf(out, " peer=%d ptid=%d", ev->peer_pid, ev->peer_tid);
         break;
     case BQ_EV_NAME:
         fprintf(out, "NAME pid=%d tid=%d name=%s", ev->pid, ev->tid, ev->name);

@@ -131,6 +131,8 @@ static int run_iosrv(int pi)
 static int run_hog(void)
 {
     setup_thread("hog", PRIO_HOG);
+    printf("hog: pid %d\n", (int)getpid());
+    fflush(stdout);
     /* Both ctrl and hog schedule on a grid of CLOCK_MONOTONIC, so they line up
      * however the processes were started: a hog burst starts 2 ms before
      * every 100 ms boundary, where ctrl also starts a cycle. */
@@ -168,6 +170,7 @@ static int connect_srv(void)
 static int run_ctrl(int seconds)
 {
     setup_thread("ctrl", PRIO_CTRL);
+    printf("ctrl: pid %d\n", (int)getpid());
     int coid = connect_srv();
     if (coid == -1)
         return 1;

@@ -41,7 +41,7 @@ typedef enum {
     BQ_EV_STATE = 1, /* thread changed scheduling state                      */
     BQ_EV_SEND,      /* client sent a message: rcvid, peer_pid = server pid  */
     BQ_EV_RECV,      /* server received a message: rcvid, peer_pid = client  */
-    BQ_EV_REPLY,     /* server replied to rcvid                              */
+    BQ_EV_REPLY,     /* server (pid/tid) replied to client peer_pid/peer_tid  */
     BQ_EV_NAME,      /* thread name (from thread-name trace events)          */
     BQ_EV_LOST,      /* events were lost between ts and ts + a               */
     BQ_EV_MISS,      /* deadline miss marker: a=period start, b=deadline, c=done */
@@ -56,7 +56,8 @@ typedef struct {
     int      prio;      /* -1 if not known */
     int      state;     /* bq_state, for BQ_EV_STATE */
     int      rcvid;     /* for SEND/RECV/REPLY */
-    int      peer_pid;  /* SEND: server pid. RECV: client pid. */
+    int      peer_pid;  /* SEND: server pid. RECV, REPLY: client pid. */
+    int      peer_tid;  /* REPLY: client tid (-1 if unknown) */
     int      task_id;   /* MISS */
     uint64_t a, b, c;   /* LOST: a = duration. MISS: start/deadline/done */
     char     name[BQ_NAME_MAX];
