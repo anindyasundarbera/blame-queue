@@ -68,8 +68,13 @@ logger. On QNX that information is in the trace.
   recent verdicts.
 - **`src/core/service.c`** — the logic behind `/dev/blame`, with no QNX
   dependencies, so the access rules and the miss handling are tested on the host.
-- **Demo workload** (PR 3) — a control loop, an I/O server and a CPU hog that
-  reproduce a priority inversion, with priority inheritance switchable on and off.
+- **`src/qnx/demo/bq_demo.c`** — the demo system: `ctrl` (priority 30, 10 ms
+  period, 4 ms deadline) calls `iosrv` (priority 15) with `MsgSend()` every
+  cycle; `hog` (priority 20) burns 8 ms of CPU every 100 ms. With priority
+  inheritance off (`_NTO_CHF_FIXED_PRIORITY` on iosrv's channel), every tenth
+  cycle misses its deadline; with it on (the QNX default), none do. All three
+  are pinned to CPU 0, and work is measured in CPU time, so preemption really
+  stretches it.
 
 ## Status
 
@@ -79,7 +84,8 @@ logger. On QNX that information is in the trace.
 | Offline `blame replay` | Done |
 | `/dev/blame` logic (access rules, miss handling, ring) | Done, tested on the host |
 | `blame-resmgr` QNX code | Written against the QNX 8.0 docs; type-checked in CI with stand-in headers; **not yet built with qcc** |
-| Demo workload, trace capture | PR 3 |
+| Demo workload (`bq-demo`) | Written; type-checked in CI; **not yet run on QNX** |
+| Trace capture | PR 4 |
 | `.kev` reader, CLI, QEMU scripts | PR 4 |
 | Running on QNX 8.0 (QEMU) | **Not yet verified.** Needs QNX SDP 8.0 installed. |
 
@@ -110,6 +116,11 @@ make qnx ARCH=aarch64le   # Raspberry Pi 5
 ```
 
 On the target, as root:
+
+```sh
+bq-demo all --pi off --seconds 5   # expect a missed deadline every 100 ms
+bq-demo all --pi on  --seconds 5   # expect none
+```
 
 ```sh
 blame-resmgr -r /tmp/inversion_pi_off.bqt &   # replay a recording
