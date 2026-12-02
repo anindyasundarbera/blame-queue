@@ -1,0 +1,41 @@
+# Same as inversion_pi_off.bqt, but the kernel trace buffer overran: 340 us of
+# events were lost, including the hog's switch to RUNNING.
+#   ctrl  pid 100  prio 30  periodic control loop, 1 ms period, 400 us deadline
+#   iosrv pid 200  prio 15  I/O server that ctrl calls with MsgSend()
+#   hog   pid 300  prio 20  CPU-heavy logger that wakes up at the wrong time
+0 0 NAME pid=100 tid=1 name=ctrl
+0 0 NAME pid=200 tid=1 name=iosrv
+0 0 NAME pid=300 tid=1 name=hog
+0 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30
+0 0 STATE pid=200 tid=1 state=RECEIVE prio=15
+0 0 STATE pid=300 tid=1 state=NANOSLEEP prio=20
+# ---- cycle 1: on time ----
+0 0 STATE pid=100 tid=1 state=RUNNING prio=30
+20000 0 SEND pid=100 tid=1 rcvid=7 peer=200
+20000 0 STATE pid=100 tid=1 state=SEND prio=30
+20000 0 RECV pid=200 tid=1 rcvid=7 peer=100
+20000 0 STATE pid=100 tid=1 state=REPLY prio=30
+20000 0 STATE pid=200 tid=1 state=RUNNING prio=15
+60000 0 REPLY pid=200 tid=1 rcvid=7
+60000 0 STATE pid=100 tid=1 state=RUNNING prio=30
+60000 0 STATE pid=200 tid=1 state=RECEIVE prio=15
+112000 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30
+# ---- hog wakes up and runs ----
+900000 0 STATE pid=300 tid=1 state=RUNNING prio=20
+# ---- cycle 2: missed ----
+1000000 0 STATE pid=300 tid=1 state=READY prio=20
+1000000 0 STATE pid=100 tid=1 state=RUNNING prio=30
+1020000 0 SEND pid=100 tid=1 rcvid=7 peer=200
+1020000 0 STATE pid=100 tid=1 state=SEND prio=30
+1020000 0 RECV pid=200 tid=1 rcvid=7 peer=100
+1020000 0 STATE pid=100 tid=1 state=REPLY prio=30
+1020000 0 STATE pid=200 tid=1 state=READY prio=15
+1020000 0 LOST dur=340000
+1360000 0 STATE pid=300 tid=1 state=NANOSLEEP prio=20
+1360000 0 STATE pid=200 tid=1 state=RUNNING prio=15
+1400000 0 REPLY pid=200 tid=1 rcvid=7
+1400000 0 STATE pid=200 tid=1 state=RECEIVE prio=15
+1400000 0 STATE pid=100 tid=1 state=RUNNING prio=30
+1452000 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30
+1452000 0 MISS pid=100 tid=1 task=1 start=1000000 deadline=1400000 done=1452000
+2000000 0 END

@@ -1,0 +1,6 @@
+ctrl [pid 100 tid 1] (prio 30): window 112.0 us
+  ran 72.0 us, held up 40.0 us
+  ctrl       REPLY-blocked        40.0 us  on server iosrv (prio 30)
+    iosrv      RUNNING              40.0 us  doing the work
+  culprit: none found
+  confidence: HIGH

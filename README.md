@@ -1,3 +1,103 @@
 # Blame-Queue
 
-Deadline forensics for QNX 8.0. Work in progress for the QNX Global Hackathon.
+**Deadline forensics for QNX 8.0.** When a real-time thread misses its
+deadline, Blame-Queue tells you *who made it late*, as a chain you can read:
+
+```
+ctrl [pid 100 tid 1] (prio 30): window 452.0 us, missed its deadline by 52.0 us
+  ran 72.0 us, held up 380.0 us
+  ctrl       REPLY-blocked       380.0 us  on server iosrv (prio 15)
+    iosrv      READY               340.0 us  behind hog (prio 20)
+    iosrv      RUNNING              40.0 us  doing the work
+  culprit: hog (prio 20), 340.0 us = 89% of the time ctrl was held up
+  confidence: HIGH
+```
+
+Today a missed deadline on QNX leaves you with a kernel trace of thousands of
+events and a manual hunt through the System Profiler. Blame-Queue does the hunt
+automatically, on the target, at the moment the deadline is missed.
+
+## Why this only works on QNX
+
+QNX is a microkernel: drivers, file systems and services are ordinary
+processes, and clients talk to them with **synchronous message passing**
+(`MsgSend()` / `MsgReceive()` / `MsgReply()`). A client that is SEND- or
+REPLY-blocked can make progress only when *one specific server thread* does.
+The kernel trace records which server received each message (through the
+receive id, `rcvid`), so every blocked interval is a **causal edge** to a named
+thread. Blame-Queue follows those edges:
+
+| The thread was... | Blame-Queue asks... |
+| --- | --- |
+| READY (in the run queue) | Who was running instead? That thread is charged. |
+| SEND/REPLY-blocked on server S | What was S doing over the same interval? Recurse into S. |
+| RUNNING | Its own work (for a server: service time, not blame). |
+| Anything the trace can't show | Reported as *unexplained*, never guessed. |
+
+On Linux, a run-queue probe can tell you a thread waited. It can't tell you
+*which* server it was waiting on, or that the server was itself preempted by a
+logger. On QNX that information is in the trace.
+
+## How it fits together
+
+```
+ QNX 8.0 target (QEMU x86_64 or Raspberry Pi 5)
+ ┌──────────────────────────────────────────────────────────────────┐
+ │  procnto (instrumented) ──kernel trace──► tracelogger             │
+ │                                              │ .kev               │
+ │  rt task ──devctl──► /dev/blame/mark ──┐     ▼                    │
+ │                                        ├─► blame-resmgr ◄── libbq (core: this PR)
+ │  blame CLI ──devctl──► /dev/blame ─────┘   (resource manager,     │
+ │                                             uid/gid access checks)│
+ └──────────────────────────────────────────────────────────────────┘
+ Host (Linux/macOS/Windows): blame-replay on a recorded trace, same core.
+```
+
+- **`src/core/`, `include/bq/core.h`** — the portable core (C99, libc only):
+  per-thread state timelines, per-state time totals, the wait-for graph and
+  the blame solver. Compiles on the host and with `qcc` for QNX.
+- **`tools/blame_replay.c`** — offline analysis of a recorded trace.
+- **`/dev/blame` resource manager** (coming in PR 2) — answers `why` and
+  `stats` queries with `devctl()`, enforces who may inspect whom with the
+  standard `iofunc` permission checks, and runs the analysis automatically
+  when a task reports a missed deadline on `/dev/blame/mark`.
+- **Demo workload** (PR 3) — a control loop, an I/O server and a CPU hog that
+  reproduce a priority inversion, with priority inheritance switchable on and off.
+
+## Status
+
+| Part | State |
+| --- | --- |
+| Core: state accounting, wait-for chain, blame solver | Done, tested on the host |
+| Offline `blame replay` | Done |
+| `/dev/blame` resource manager | PR 2 (written against QNX 8.0 headers) |
+| Demo workload, trace capture | PR 3 |
+| `.kev` reader, CLI, QEMU scripts | PR 4 |
+| Running on QNX 8.0 (QEMU) | **Not yet verified.** Needs QNX SDP 8.0 installed. |
+
+Everything claimed as working in this README is checked by `make test`.
+Nothing is claimed to run on QNX until it has been run there.
+
+## Build and test on the host
+
+```sh
+make test          # unit tests (with AddressSanitizer) + golden-output tests
+make               # builds build/host/blame-replay
+build/host/blame-replay tests/traces/inversion_pi_off.bqt why ctrl --last-miss
+build/host/blame-replay tests/traces/inversion_pi_on.bqt  why ctrl --last-miss
+build/host/blame-replay tests/traces/inversion_pi_off.bqt stats iosrv --window 1000000,1452000
+```
+
+The tests include fault injection: 500 runs that drop 5–30% of the trace
+events at random. The solver may lose the culprit, but it must never name a
+wrong one with HIGH confidence.
+
+## Trace format
+
+The core reads a simple text format (`.bqt`, documented in
+`src/core/text.c`) so traces can be written by hand for tests. On QNX, a small
+reader converts kernel trace events into the same events.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
