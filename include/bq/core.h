@@ -100,6 +100,7 @@ typedef struct {
     uint64_t   first_ts, last_ts;
     long       nevents;
     int        closed;
+    uint64_t   horizon;  /* data before this time was trimmed away */
 } bq_trace;
 
 /* ---- trace building ---------------------------------------------------- */
@@ -110,6 +111,12 @@ int  bq_trace_apply(bq_trace *t, const bq_event *ev);
 /* Close all open spans at the last timestamp seen. */
 void bq_trace_close(bq_trace *t);
 int  bq_thread_find(const bq_trace *t, int pid, int tid);
+/* Spans of a thread, including the one still open on a live trace (which is
+ * returned in *buf and runs up to the newest event). */
+int  bq_span_count(const bq_trace *t, int thread);
+const bq_span *bq_span_at(const bq_trace *t, int thread, int i, bq_span *buf);
+/* Drop everything that ended before keep_from (bounded memory on a live system). */
+void bq_trace_trim(bq_trace *t, uint64_t keep_from);
 /* Find by "name", "pid/tid" or "pid". Returns index or -1. */
 int  bq_thread_lookup(const bq_trace *t, const char *spec);
 
