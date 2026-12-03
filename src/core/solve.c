@@ -39,9 +39,10 @@ void bq_stats_compute(const bq_trace *t, int thread, uint64_t t0, uint64_t t1,
                       bq_stats *out)
 {
     memset(out, 0, sizeof(*out));
-    const bq_thread *th = &t->threads[thread];
-    for (int i = 0; i < th->nspans; i++) {
-        const bq_span *s = &th->spans[i];
+    int n = bq_span_count(t, thread);
+    for (int i = 0; i < n; i++) {
+        bq_span sb;
+        const bq_span *s = bq_span_at(t, thread, i, &sb);
         out->ns[s->state] += overlap(s->start, s->end, t0, t1);
     }
     out->lost_ns = lost_in(t, t0, t1);
@@ -50,9 +51,13 @@ void bq_stats_compute(const bq_trace *t, int thread, uint64_t t0, uint64_t t1,
 static int prio_at(const bq_trace *t, int thread, uint64_t ts)
 {
     const bq_thread *th = &t->threads[thread];
-    for (int i = 0; i < th->nspans; i++)
-        if (th->spans[i].start <= ts && ts < th->spans[i].end)
-            return th->spans[i].prio;
+    int n = bq_span_count(t, thread);
+    for (int i = 0; i < n; i++) {
+        bq_span sb;
+        const bq_span *s = bq_span_at(t, thread, i, &sb);
+        if (s->start <= ts && ts < s->end)
+            return s->prio;
+    }
     return th->prio;
 }
 
@@ -120,9 +125,10 @@ static uint64_t charge_ready(const bq_trace *t, acc_t *a, int depth, int waiter,
     for (int j = 0; j < n; j++) {
         if (j == waiter)
             continue;
-        const bq_thread *o = &t->threads[j];
-        for (int k = 0; k < o->nspans; k++) {
-            const bq_span *s = &o->spans[k];
+        int ns = bq_span_count(t, j);
+        for (int k = 0; k < ns; k++) {
+            bq_span sb;
+            const bq_span *s = bq_span_at(t, j, k, &sb);
             if (s->state != BQ_ST_RUNNING || s->end <= x0 || s->start >= x1)
                 continue;
             uint64_t v = overlap(s->start, s->end, x0, x1);
@@ -154,10 +160,11 @@ static uint64_t charge_ready(const bq_trace *t, acc_t *a, int depth, int waiter,
 static void explain(const bq_trace *t, acc_t *a, bq_verdict *v, int th_idx,
                     uint64_t t0, uint64_t t1, int depth, int victim, int *path)
 {
-    const bq_thread *th = &t->threads[th_idx];
     path[depth] = th_idx;
-    for (int i = 0; i < th->nspans; i++) {
-        const bq_span *s = &th->spans[i];
+    int n = bq_span_count(t, th_idx);
+    for (int i = 0; i < n; i++) {
+        bq_span sb;
+        const bq_span *s = bq_span_at(t, th_idx, i, &sb);
         if (s->end <= t0 || s->start >= t1)
             continue;
         uint64_t x0 = u64max(s->start, t0), x1 = u64min(s->end, t1);

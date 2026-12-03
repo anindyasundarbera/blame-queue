@@ -57,10 +57,17 @@ logger. On QNX that information is in the trace.
   per-thread state timelines, per-state time totals, the wait-for graph and
   the blame solver. Compiles on the host and with `qcc` for QNX.
 - **`tools/blame_replay.c`** — offline analysis of a recorded trace.
-- **`/dev/blame` resource manager** (coming in PR 2) — answers `why` and
-  `stats` queries with `devctl()`, enforces who may inspect whom with the
-  standard `iofunc` permission checks, and runs the analysis automatically
-  when a task reports a missed deadline on `/dev/blame/mark`.
+- **`src/qnx/blame_resmgr.c`** — the `blame-resmgr` resource manager. It
+  registers `/dev/blame/ctl` and `/dev/blame/mark` in the QNX path space and
+  answers `devctl()` queries (ABI in `include/bq/abi.h`). Who may inspect whom
+  is decided per request from the kernel's view of the caller
+  (`iofunc_client_info_ext()`): root and the `blamers` group may inspect any
+  process, everyone else only their own. A task that reports a missed deadline
+  on `/dev/blame/mark` gets it analysed automatically, and the verdict is kept
+  even after the raw trace has aged out of the ring. `cat /dev/blame/ctl` shows
+  recent verdicts.
+- **`src/core/service.c`** — the logic behind `/dev/blame`, with no QNX
+  dependencies, so the access rules and the miss handling are tested on the host.
 - **Demo workload** (PR 3) — a control loop, an I/O server and a CPU hog that
   reproduce a priority inversion, with priority inheritance switchable on and off.
 
@@ -70,7 +77,8 @@ logger. On QNX that information is in the trace.
 | --- | --- |
 | Core: state accounting, wait-for chain, blame solver | Done, tested on the host |
 | Offline `blame replay` | Done |
-| `/dev/blame` resource manager | PR 2 (written against QNX 8.0 headers) |
+| `/dev/blame` logic (access rules, miss handling, ring) | Done, tested on the host |
+| `blame-resmgr` QNX code | Written against the QNX 8.0 docs; type-checked in CI with stand-in headers; **not yet built with qcc** |
 | Demo workload, trace capture | PR 3 |
 | `.kev` reader, CLI, QEMU scripts | PR 4 |
 | Running on QNX 8.0 (QEMU) | **Not yet verified.** Needs QNX SDP 8.0 installed. |
@@ -83,6 +91,7 @@ Nothing is claimed to run on QNX until it has been run there.
 ```sh
 make test          # unit tests (with AddressSanitizer) + golden-output tests
 make               # builds build/host/blame-replay
+make qnx-syntax    # type-checks the QNX sources against stand-in headers (not a QNX build)
 build/host/blame-replay tests/traces/inversion_pi_off.bqt why ctrl --last-miss
 build/host/blame-replay tests/traces/inversion_pi_on.bqt  why ctrl --last-miss
 build/host/blame-replay tests/traces/inversion_pi_off.bqt stats iosrv --window 1000000,1452000
@@ -91,6 +100,22 @@ build/host/blame-replay tests/traces/inversion_pi_off.bqt stats iosrv --window 1
 The tests include fault injection: 500 runs that drop 5–30% of the trace
 events at random. The solver may lose the culprit, but it must never name a
 wrong one with HIGH confidence.
+
+## Build for QNX 8.0
+
+```sh
+source ~/qnx800/qnxsdp-env.sh
+make qnx                  # x86_64 for the QEMU image -> build/qnx-x86_64/blame-resmgr
+make qnx ARCH=aarch64le   # Raspberry Pi 5
+```
+
+On the target, as root:
+
+```sh
+blame-resmgr -r /tmp/inversion_pi_off.bqt &   # replay a recording
+ls -l /dev/blame
+cat /dev/blame/ctl
+```
 
 ## Trace format
 

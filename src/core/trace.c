@@ -251,3 +251,53 @@ const bq_miss *bq_last_miss(const bq_trace *t, int victim)
     }
     return NULL;
 }
+
+int bq_span_count(const bq_trace *t, int thread)
+{
+    const bq_thread *th = &t->threads[thread];
+    int open = !t->closed && th->seen && t->last_ts > th->cur_start;
+    return th->nspans + open;
+}
+
+const bq_span *bq_span_at(const bq_trace *t, int thread, int i, bq_span *buf)
+{
+    const bq_thread *th = &t->threads[thread];
+    if (i < th->nspans)
+        return &th->spans[i];
+    /* The span that is still open on a live trace runs up to the newest event. */
+    buf->start = th->cur_start;
+    buf->end = t->last_ts;
+    buf->state = th->cur_state;
+    buf->prio = th->cur_prio;
+    int blocked = th->cur_state == BQ_ST_SEND || th->cur_state == BQ_ST_REPLY;
+    buf->srv = blocked ? th->cur_srv : -1;
+    buf->rcvid = blocked ? th->cur_rcvid : -1;
+    return buf;
+}
+
+void bq_trace_trim(bq_trace *t, uint64_t keep_from)
+{
+    if (keep_from <= t->horizon)
+        return;
+    t->horizon = keep_from;
+    for (int i = 0; i < t->nthreads; i++) {
+        bq_thread *th = &t->threads[i];
+        int k = 0;
+        while (k < th->nspans && th->spans[k].end <= keep_from)
+            k++;
+        if (k) {
+            memmove(th->spans, th->spans + k, (size_t)(th->nspans - k) * sizeof(bq_span));
+            th->nspans -= k;
+        }
+    }
+    int k = 0;
+    for (int i = 0; i < t->ngaps; i++)
+        if (t->gaps[i].t1 > keep_from)
+            t->gaps[k++] = t->gaps[i];
+    t->ngaps = k;
+    k = 0;
+    for (int i = 0; i < t->nmisses; i++)
+        if (t->misses[i].done > keep_from)
+            t->misses[k++] = t->misses[i];
+    t->nmisses = k;
+}
