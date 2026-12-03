@@ -4,7 +4,7 @@ CC      ?= cc
 CFLAGS  ?= -std=c99 -D_POSIX_C_SOURCE=200809L -O2 -g -Wall -Wextra -Werror -Iinclude
 SAN     ?= -fsanitize=address,undefined -fno-omit-frame-pointer
 
-CORE := src/core/trace.c src/core/solve.c src/core/output.c src/core/text.c src/core/service.c
+CORE := src/core/trace.c src/core/solve.c src/core/output.c src/core/text.c src/core/service.c src/core/export.c
 OUT  := build/host
 
 .PHONY: all test qnx-syntax qnx clean
