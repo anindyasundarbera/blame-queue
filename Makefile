@@ -29,7 +29,7 @@ test: $(OUT)/test_core $(OUT)/test_service $(OUT)/blame-replay
 
 # Type-check the QNX sources on a non-QNX host against minimal stand-in headers
 # (tests/qnx_stubs). Catches C mistakes early; it is NOT a QNX build.
-QNX_SRC := src/qnx/blame_resmgr.c
+QNX_SRC := src/qnx/blame_resmgr.c src/qnx/demo/bq_demo.c
 qnx-syntax:
 	@for f in $(QNX_SRC); do \
 		$(CC) -std=gnu99 -D__QNX__ -fsyntax-only -Wall -Wextra -Werror -Iinclude -Itests/qnx_stubs $$f || exit 1; \
