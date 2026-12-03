@@ -46,8 +46,8 @@ struct bq_ocb;
 
 #include "bq/abi.h"
 #include "bq/service.h"
+#include "bq/trace_codes.h"
 
-#define BQ_TRACE_USER_MISS 0xB1 /* user trace event code for a reported miss */
 #define DUMP_MAX (64 * 1024)
 #define POLL_MS 50
 
@@ -165,10 +165,11 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
         if (rc == EOK && m.mark.missed) {
             /* Put the miss into the kernel trace too, so it lines up with the
              * scheduling events in the System Profiler. Best effort. */
-            char note[96];
-            snprintf(note, sizeof(note), "blame-miss pid=%d tid=%d task=%d late=%llu",
-                     c.pid, c.tid, m.mark.task_id,
-                     (unsigned long long)(m.mark.done_ns - m.mark.deadline_ns));
+            char note[160];
+            snprintf(note, sizeof(note), BQ_MISS_FMT, (int)c.pid, (int)c.tid,
+                     (int)m.mark.task_id, (unsigned long long)m.mark.period_start_ns,
+                     (unsigned long long)m.mark.deadline_ns,
+                     (unsigned long long)m.mark.done_ns);
             (void)TraceEvent(_NTO_TRACE_INSERTUSRSTREVENT, BQ_TRACE_USER_MISS, note);
         }
         break;
@@ -236,6 +237,18 @@ static int timer_tick(message_context_t *ctp, int code, unsigned flags, void *ha
     (void)code;
     (void)flags;
     (void)handle;
+    /* Once a second, drop a clock sync mark into the kernel trace (if one is
+     * being recorded) so bq-kev can line trace time up with CLOCK_MONOTONIC. */
+    static unsigned ticks;
+    if (ticks++ % (1000 / POLL_MS) == 0) {
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        char note[64];
+        snprintf(note, sizeof(note), BQ_SYNC_FMT,
+                 (unsigned long long)now.tv_sec * 1000000000ULL +
+                     (unsigned long long)now.tv_nsec);
+        (void)TraceEvent(_NTO_TRACE_INSERTUSRSTREVENT, BQ_TRACE_USER_SYNC, note);
+    }
     if (!follow)
         return 0;
     for (int budget = 20000; budget > 0; budget--) {

@@ -20,6 +20,7 @@ check pi_off_stats.txt     "$dir/traces/inversion_pi_off.bqt" stats ctrl --windo
 check pi_on_why.txt        "$dir/traces/inversion_pi_on.bqt"  why ctrl --last-miss
 check pi_on_cycle2.txt     "$dir/traces/inversion_pi_on.bqt"  why ctrl --window 1000000,1112000
 check pi_on_stats.txt      "$dir/traces/inversion_pi_on.bqt"  stats ctrl --window 1000000,1112000
+check kev_style_why.txt   "$dir/traces/inversion_kev_style.bqt" why ctrl --last-miss
 check lossy_why.txt        "$dir/traces/inversion_lossy.bqt"  why ctrl --last-miss
 [ $fail = 0 ] && echo "golden: all outputs match"
 exit $fail

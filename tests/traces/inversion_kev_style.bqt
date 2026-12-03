@@ -1,0 +1,34 @@
+# Same scenario as inversion_pi_off.bqt, shaped like a real QNX kernel trace:
+# no RECV events (the server is identified only by who sends the REPLY),
+# and SEND carries no server pid.
+0 0 NAME pid=100 tid=1 name=ctrl
+0 0 NAME pid=200 tid=1 name=iosrv
+0 0 NAME pid=300 tid=1 name=hog
+0 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30
+0 0 STATE pid=200 tid=1 state=RECEIVE prio=15
+0 0 STATE pid=300 tid=1 state=NANOSLEEP prio=20
+0 0 STATE pid=100 tid=1 state=RUNNING prio=30
+20000 0 SEND pid=100 tid=1 rcvid=7
+20000 0 STATE pid=100 tid=1 state=SEND prio=30
+20000 0 STATE pid=100 tid=1 state=REPLY prio=30
+20000 0 STATE pid=200 tid=1 state=RUNNING prio=15
+60000 0 REPLY pid=200 tid=1 peer=100 ptid=1
+60000 0 STATE pid=100 tid=1 state=RUNNING prio=30
+60000 0 STATE pid=200 tid=1 state=RECEIVE prio=15
+112000 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30
+900000 0 STATE pid=300 tid=1 state=RUNNING prio=20
+1000000 0 STATE pid=300 tid=1 state=READY prio=20
+1000000 0 STATE pid=100 tid=1 state=RUNNING prio=30
+1020000 0 SEND pid=100 tid=1 rcvid=7
+1020000 0 STATE pid=100 tid=1 state=SEND prio=30
+1020000 0 STATE pid=100 tid=1 state=REPLY prio=30
+1020000 0 STATE pid=200 tid=1 state=READY prio=15
+1020000 0 STATE pid=300 tid=1 state=RUNNING prio=20
+1360000 0 STATE pid=300 tid=1 state=NANOSLEEP prio=20
+1360000 0 STATE pid=200 tid=1 state=RUNNING prio=15
+1400000 0 REPLY pid=200 tid=1 peer=100 ptid=1
+1400000 0 STATE pid=200 tid=1 state=RECEIVE prio=15
+1400000 0 STATE pid=100 tid=1 state=RUNNING prio=30
+1452000 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30
+1452000 0 MISS pid=100 tid=1 task=1 start=1000000 deadline=1400000 done=1452000
+2000000 0 END

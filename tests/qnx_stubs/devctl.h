@@ -1,5 +1,8 @@
 #ifndef STUB_DEVCTL_H
 #define STUB_DEVCTL_H
+#ifndef EOK
+#define EOK 0 /* in <errno.h> on QNX */
+#endif
 #define _DCMD_MISC 0x05
 #define __DIOT(c, n, t)  ((sizeof(t) << 16) + ((c) << 8) + (n) + 0x40000000u)
 #define __DIOF(c, n, t)  ((sizeof(t) << 16) + ((c) << 8) + (n) + 0x80000000u)

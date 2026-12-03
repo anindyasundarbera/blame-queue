@@ -7,15 +7,30 @@ QCC     ?= qcc
 CFLAGS  := -Vgcc_nto$(ARCH) -std=gnu99 -O2 -g -Wall -Wextra -Iinclude
 OUT     := build/qnx-$(ARCH)
 CORE    := src/core/trace.c src/core/solve.c src/core/output.c src/core/text.c src/core/service.c
+HDRS    := $(wildcard include/bq/*.h)
 
-all: $(OUT)/blame-resmgr $(OUT)/bq-demo
+all: $(OUT)/blame-resmgr $(OUT)/blame $(OUT)/bq-kev $(OUT)/bq-demo $(OUT)/blame-replay
+	cp scripts/demo.sh $(OUT)/
+	@echo "Built for QNX 8.0 $(ARCH) in $(OUT). Copy that directory to the target."
 
-$(OUT)/blame-resmgr: $(CORE) src/qnx/blame_resmgr.c include/bq/*.h
+$(OUT)/blame-resmgr: $(CORE) src/qnx/blame_resmgr.c $(HDRS)
 	@mkdir -p $(OUT)
 	$(QCC) $(CFLAGS) -o $@ $(CORE) src/qnx/blame_resmgr.c
 
-$(OUT)/bq-demo: src/qnx/demo/bq_demo.c include/bq/abi.h
+$(OUT)/blame: $(CORE) src/qnx/blame_cli.c $(HDRS)
+	@mkdir -p $(OUT)
+	$(QCC) $(CFLAGS) -o $@ $(CORE) src/qnx/blame_cli.c
+
+$(OUT)/bq-kev: $(CORE) src/qnx/bq_kev.c $(HDRS)
+	@mkdir -p $(OUT)
+	$(QCC) $(CFLAGS) -o $@ $(CORE) src/qnx/bq_kev.c -ltraceparser
+
+$(OUT)/bq-demo: src/qnx/demo/bq_demo.c $(HDRS)
 	@mkdir -p $(OUT)
 	$(QCC) $(CFLAGS) -o $@ src/qnx/demo/bq_demo.c
+
+$(OUT)/blame-replay: $(CORE) tools/blame_replay.c $(HDRS)
+	@mkdir -p $(OUT)
+	$(QCC) $(CFLAGS) -o $@ $(CORE) tools/blame_replay.c
 
 .PHONY: all

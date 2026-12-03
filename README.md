@@ -85,8 +85,8 @@ logger. On QNX that information is in the trace.
 | `/dev/blame` logic (access rules, miss handling, ring) | Done, tested on the host |
 | `blame-resmgr` QNX code | Written against the QNX 8.0 docs; type-checked in CI with stand-in headers; **not yet built with qcc** |
 | Demo workload (`bq-demo`) | Written; type-checked in CI; **not yet run on QNX** |
-| Trace capture | PR 4 |
-| `.kev` reader, CLI, QEMU scripts | PR 4 |
+| `bq-kev` kernel trace reader (libtraceparser) | Written from the QNX 8.0 trace event table; type-checked; **not yet run on QNX** |
+| `blame` CLI, `scripts/demo.sh` | Written; type-checked; **not yet run on QNX** |
 | Running on QNX 8.0 (QEMU) | **Not yet verified.** Needs QNX SDP 8.0 installed. |
 
 Everything claimed as working in this README is checked by `make test`.
@@ -115,18 +115,23 @@ make qnx                  # x86_64 for the QEMU image -> build/qnx-x86_64/blame-
 make qnx ARCH=aarch64le   # Raspberry Pi 5
 ```
 
-On the target, as root:
+Copy `build/qnx-x86_64/` to the target and run, as root:
 
 ```sh
-bq-demo all --pi off --seconds 5   # expect a missed deadline every 100 ms
-bq-demo all --pi on  --seconds 5   # expect none
+./demo.sh off     # priority inheritance off: misses, and the chain naming hog
+./demo.sh on      # priority inheritance on: no misses
 ```
 
-```sh
-blame-resmgr -r /tmp/inversion_pi_off.bqt &   # replay a recording
-ls -l /dev/blame
-cat /dev/blame/ctl
-```
+The script starts `blame-resmgr`, records the kernel trace with
+`tracelogger -w`, runs `bq-demo`, converts the trace with `bq-kev` and asks
+`blame why`. Step-by-step notes for the first run are in
+[docs/RUN_ON_QEMU.md](docs/RUN_ON_QEMU.md).
+
+How the pieces line up in time: deadline reports use `CLOCK_MONOTONIC`, kernel
+trace events use `ClockCycles()`. `blame-resmgr` drops a `blame-sync` user event
+into the trace once a second with the monotonic time, and `bq-kev` uses it to
+shift the trace onto the same clock. Each reported miss is also written into
+the trace as a `blame-miss` user event, so it shows up in the System Profiler.
 
 ## Trace format
 
