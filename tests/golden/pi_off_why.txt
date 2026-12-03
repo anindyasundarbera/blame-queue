@@ -1,0 +1,7 @@
+ctrl [pid 100 tid 1] (prio 30): window 452.0 us, missed its deadline by 52.0 us
+  ran 72.0 us, held up 380.0 us
+  ctrl       REPLY-blocked       380.0 us  on server iosrv (prio 15)
+    iosrv      READY               340.0 us  behind hog (prio 20)
+    iosrv      RUNNING              40.0 us  doing the work
+  culprit: hog (prio 20), 340.0 us = 89% of the time ctrl was held up
+  confidence: HIGH

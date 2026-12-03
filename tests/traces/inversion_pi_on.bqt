@@ -1,0 +1,39 @@
+# Priority inversion, priority inheritance ON (default channel flags):
+# the server runs at the client's priority. Single CPU. Times in ns.
+#   ctrl  pid 100  prio 30  periodic control loop, 1 ms period, 400 us deadline
+#   iosrv pid 200  prio 15  I/O server that ctrl calls with MsgSend()
+#   hog   pid 300  prio 20  CPU-heavy logger that wakes up at the wrong time
+0 0 NAME pid=100 tid=1 name=ctrl
+0 0 NAME pid=200 tid=1 name=iosrv
+0 0 NAME pid=300 tid=1 name=hog
+0 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30
+0 0 STATE pid=200 tid=1 state=RECEIVE prio=15
+0 0 STATE pid=300 tid=1 state=NANOSLEEP prio=20
+# ---- cycle 1: on time ----
+0 0 STATE pid=100 tid=1 state=RUNNING prio=30
+20000 0 SEND pid=100 tid=1 rcvid=7 peer=200
+20000 0 STATE pid=100 tid=1 state=SEND prio=30
+20000 0 RECV pid=200 tid=1 rcvid=7 peer=100
+20000 0 STATE pid=100 tid=1 state=REPLY prio=30
+20000 0 STATE pid=200 tid=1 state=RUNNING prio=15
+60000 0 REPLY pid=200 tid=1 rcvid=7
+60000 0 STATE pid=100 tid=1 state=RUNNING prio=30
+60000 0 STATE pid=200 tid=1 state=RECEIVE prio=15
+112000 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30
+# ---- hog wakes up and runs ----
+900000 0 STATE pid=300 tid=1 state=RUNNING prio=20
+# ---- cycle 2: on time, because iosrv inherits ctrl's priority 30 ----
+1000000 0 STATE pid=300 tid=1 state=READY prio=20
+1000000 0 STATE pid=100 tid=1 state=RUNNING prio=30
+1020000 0 SEND pid=100 tid=1 rcvid=7 peer=200
+1020000 0 STATE pid=100 tid=1 state=SEND prio=30
+1020000 0 RECV pid=200 tid=1 rcvid=7 peer=100
+1020000 0 STATE pid=100 tid=1 state=REPLY prio=30
+1020000 0 STATE pid=200 tid=1 state=RUNNING prio=30
+1060000 0 REPLY pid=200 tid=1 rcvid=7
+1060000 0 STATE pid=200 tid=1 state=RECEIVE prio=15
+1060000 0 STATE pid=100 tid=1 state=RUNNING prio=30
+1112000 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30
+1112000 0 STATE pid=300 tid=1 state=RUNNING prio=20
+1452000 0 STATE pid=300 tid=1 state=NANOSLEEP prio=20
+2000000 0 END
