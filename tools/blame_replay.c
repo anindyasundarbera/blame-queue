@@ -6,6 +6,10 @@
  *   blame replay <trace.bqt> why   <name|pid/tid> [--last-miss | --window t0,t1] [--json]
  *   blame replay <trace.bqt> stats <name|pid/tid> [--window t0,t1]
  *   blame replay <trace.bqt> perfetto <out.json>   (open at https://ui.perfetto.dev)
+ *   blame replay <trace.bqt> check [--allow N] [--junit out.xml]
+ *       CI gate: exit 1 if the trace recorded more than N missed deadlines
+ *       (default 0), printing a verdict for each; --junit writes a JUnit
+ *       report that Jenkins, GitLab and GitHub Actions can display.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -14,6 +18,77 @@
 #include <stdlib.h>
 #include <string.h>
 
+static void xml_str(FILE *f, const char *s)
+{
+    for (; *s; s++) {
+        switch (*s) {
+        case '<': fputs("&lt;", f); break;
+        case '>': fputs("&gt;", f); break;
+        case '&': fputs("&amp;", f); break;
+        case '"': fputs("&quot;", f); break;
+        default: fputc(*s, f);
+        }
+    }
+}
+
+/* CI gate over every miss recorded in the trace. */
+static int run_check(bq_trace *t, int allow, const char *junit)
+{
+    FILE *jf = NULL;
+    if (junit && !(jf = fopen(junit, "w"))) {
+        perror(junit);
+        return 2;
+    }
+    int n = t->nmisses;
+    if (jf) {
+        fprintf(jf, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    "<testsuite name=\"blame-queue\" tests=\"%d\" failures=\"%d\">\n",
+                n ? n : 1, n > allow ? n : 0);
+        if (!n)
+            fprintf(jf, "  <testcase classname=\"deadlines\" name=\"no missed deadlines\"/>\n");
+    }
+    for (int i = 0; i < n; i++) {
+        const bq_miss *m = &t->misses[i];
+        int victim = bq_thread_find(t, m->pid, m->tid);
+        char text[4096] = "";
+        const char *who = victim >= 0 ? t->threads[victim].name : "?";
+        bq_verdict v;
+        if (victim >= 0 && bq_solve(t, victim, m->start, m->done, &v) == 0) {
+            v.late_ns = m->done > m->deadline ? m->done - m->deadline : 0;
+            FILE *mf = fmemopen(text, sizeof(text), "w");
+            if (mf) {
+                bq_verdict_print(mf, t, &v);
+                fclose(mf);
+                text[sizeof(text) - 1] = '\0';
+            }
+        } else {
+            snprintf(text, sizeof(text), "%s: no trace data for this miss\n", who);
+        }
+        printf("MISS %d/%d (task %d at %llu ns)\n%s\n", i + 1, n, m->task_id,
+               (unsigned long long)m->start, text);
+        if (jf) {
+            fprintf(jf, "  <testcase classname=\"deadlines.");
+            xml_str(jf, who);
+            fprintf(jf, "\" name=\"task %d at %llu ns\">\n", m->task_id,
+                    (unsigned long long)m->start);
+            if (n > allow) {
+                fprintf(jf, "    <failure message=\"missed deadline by %llu ns\">",
+                        (unsigned long long)(m->done > m->deadline ? m->done - m->deadline : 0));
+                xml_str(jf, text);
+                fprintf(jf, "</failure>\n");
+            }
+            fprintf(jf, "  </testcase>\n");
+        }
+    }
+    if (jf) {
+        fprintf(jf, "</testsuite>\n");
+        fclose(jf);
+    }
+    printf("blame check: %d missed deadline(s), %d allowed: %s\n", n, allow,
+           n > allow ? "FAIL" : "PASS");
+    return n > allow ? 1 : 0;
+}
+
 static int usage(void)
 {
     fprintf(stderr,
@@ -21,7 +96,8 @@ static int usage(void)
             "       blame replay <trace.bqt> misses\n"
             "       blame replay <trace.bqt> why <name|pid/tid> [--last-miss | --window t0,t1] [--json]\n"
             "       blame replay <trace.bqt> stats <name|pid/tid> [--window t0,t1]\n"
-            "       blame replay <trace.bqt> perfetto <out.json>\n");
+            "       blame replay <trace.bqt> perfetto <out.json>\n"
+            "       blame replay <trace.bqt> check [--allow N] [--junit out.xml]\n");
     return 2;
 }
 
@@ -69,6 +145,24 @@ int main(int argc, char **argv)
         }
         bq_trace_free(&t);
         return 0;
+    }
+
+    if (strcmp(cmd, "check") == 0) {
+        int allow = 0;
+        const char *junit = NULL;
+        for (; ai < argc; ai++) {
+            if (strcmp(argv[ai], "--allow") == 0 && ai + 1 < argc)
+                allow = atoi(argv[++ai]);
+            else if (strcmp(argv[ai], "--junit") == 0 && ai + 1 < argc)
+                junit = argv[++ai];
+            else {
+                bq_trace_free(&t);
+                return usage();
+            }
+        }
+        int rc = run_check(&t, allow, junit);
+        bq_trace_free(&t);
+        return rc;
     }
 
     if (strcmp(cmd, "perfetto") == 0) {

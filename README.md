@@ -147,6 +147,21 @@ track gets a marker, and places where the kernel dropped events are marked
 too. Nothing to install: anyone on the team can look at a QNX kernel trace
 without the QNX IDE.
 
+## Catch timing regressions in CI
+
+Record a trace in a hardware-in-the-loop or QEMU test run, convert it with
+`bq-kev`, and gate the build on it:
+
+```sh
+blame-replay trace.bqt check --junit blame-report.xml   # exit 1 on any missed deadline
+blame-replay trace.bqt check --allow 2                  # tolerate up to 2
+```
+
+Each miss is printed with its full chain, so a red build already says who
+caused it. The JUnit report shows up as failed tests in Jenkins, GitLab and
+GitHub Actions. `blame-replay` is a host tool, so the gate runs on an ordinary
+Linux CI runner.
+
 ## Trace format
 
 The core reads a simple text format (`.bqt`, documented in
