@@ -5,6 +5,7 @@
  *   blame replay <trace.bqt> misses
  *   blame replay <trace.bqt> why   <name|pid/tid> [--last-miss | --window t0,t1] [--json]
  *   blame replay <trace.bqt> stats <name|pid/tid> [--window t0,t1]
+ *   blame replay <trace.bqt> perfetto <out.json>   (open at https://ui.perfetto.dev)
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -19,7 +20,8 @@ static int usage(void)
             "usage: blame replay <trace.bqt> threads\n"
             "       blame replay <trace.bqt> misses\n"
             "       blame replay <trace.bqt> why <name|pid/tid> [--last-miss | --window t0,t1] [--json]\n"
-            "       blame replay <trace.bqt> stats <name|pid/tid> [--window t0,t1]\n");
+            "       blame replay <trace.bqt> stats <name|pid/tid> [--window t0,t1]\n"
+            "       blame replay <trace.bqt> perfetto <out.json>\n");
     return 2;
 }
 
@@ -64,6 +66,26 @@ int main(int argc, char **argv)
                    (unsigned long long)m->start, (unsigned long long)m->deadline,
                    (unsigned long long)m->done,
                    (unsigned long long)(m->done - m->deadline));
+        }
+        bq_trace_free(&t);
+        return 0;
+    }
+
+    if (strcmp(cmd, "perfetto") == 0) {
+        if (ai >= argc) {
+            bq_trace_free(&t);
+            return usage();
+        }
+        FILE *out = strcmp(argv[ai], "-") == 0 ? stdout : fopen(argv[ai], "w");
+        if (!out) {
+            perror(argv[ai]);
+            bq_trace_free(&t);
+            return 1;
+        }
+        bq_export_perfetto(out, &t);
+        if (out != stdout) {
+            fclose(out);
+            fprintf(stderr, "wrote %s: open it at https://ui.perfetto.dev\n", argv[ai]);
         }
         bq_trace_free(&t);
         return 0;

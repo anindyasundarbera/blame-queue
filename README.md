@@ -133,6 +133,20 @@ into the trace once a second with the monotonic time, and `bq-kev` uses it to
 shift the trace onto the same clock. Each reported miss is also written into
 the trace as a `blame-miss` user event, so it shows up in the System Profiler.
 
+## See it in a browser (Perfetto)
+
+```sh
+build/host/blame-replay /tmp/blame-demo/trace.bqt perfetto trace.json
+```
+
+Open `trace.json` at [ui.perfetto.dev](https://ui.perfetto.dev) (or
+`chrome://tracing`). Every thread gets a track with its scheduling states.
+Each missed deadline shows as a **MISSED DEADLINE** slice on the victim's
+track, with the culprit and the whole chain in its details. The culprit's
+track gets a marker, and places where the kernel dropped events are marked
+too. Nothing to install: anyone on the team can look at a QNX kernel trace
+without the QNX IDE.
+
 ## Trace format
 
 The core reads a simple text format (`.bqt`, documented in

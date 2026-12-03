@@ -6,7 +6,7 @@ ARCH    ?= x86_64
 QCC     ?= qcc
 CFLAGS  := -Vgcc_nto$(ARCH) -std=gnu99 -O2 -g -Wall -Wextra -Iinclude
 OUT     := build/qnx-$(ARCH)
-CORE    := src/core/trace.c src/core/solve.c src/core/output.c src/core/text.c src/core/service.c
+CORE    := src/core/trace.c src/core/solve.c src/core/output.c src/core/text.c src/core/service.c src/core/export.c
 HDRS    := $(wildcard include/bq/*.h)
 
 all: $(OUT)/blame-resmgr $(OUT)/blame $(OUT)/bq-kev $(OUT)/bq-demo $(OUT)/blame-replay

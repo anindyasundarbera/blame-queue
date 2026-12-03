@@ -179,6 +179,11 @@ void bq_verdict_json(FILE *f, const bq_trace *t, const bq_verdict *v);
 void bq_stats_print(FILE *f, const bq_trace *t, int thread, uint64_t t0,
                     uint64_t t1, const bq_stats *s);
 
+/* ---- export ------------------------------------------------------------- */
+/* Chrome/Perfetto JSON (open at ui.perfetto.dev): thread states, plus every
+ * recorded miss with its verdict. */
+void bq_export_perfetto(FILE *f, const bq_trace *t);
+
 /* ---- text event format (.bqt) -------------------------------------------- */
 /* Parse one line. Returns 1 if an event was produced, 0 for blank/comment,
  * -1 on a syntax error. */
