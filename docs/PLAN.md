@@ -19,7 +19,7 @@ demo on QEMU) are the centre of the project, not an add-on.
 | 2 | `blame-resmgr`: `/dev/blame` (why, stats, dump via `devctl()` and `read()`), `/dev/blame/mark` (deadline marker), access control with `iofunc` checks | Logic yes (host tests behind a small shim); QNX build needs `qcc` |
 | 3 | Demo workload: `ctrl` (periodic, deadline marker), `iosrv` (message-passing server, PI on/off with `_NTO_CHF_FIXED_PRIORITY`), `hog` | QNX build needs `qcc` |
 | 4 | Kernel trace reader (`libtraceparser` on target, `.kev` → `.bqt`), `blame` CLI, QNX makefiles, QEMU image build file, one-command demo script | QNX build needs `qcc` |
-| 5 | Codelab ("Write a QNX resource manager that answers questions about the scheduler"), README polish, video script | Yes |
+| 5 | Codelab (`docs/CODELAB.md`), Devpost write-up draft (`docs/SUBMISSION.md`) | Text yes; codelab steps need a QNX run |
 
 Every PR has a short plain-language review summary at the top of its
 description.
