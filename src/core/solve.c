@@ -290,7 +290,12 @@ int bq_solve(const bq_trace *t, int victim, uint64_t t0, uint64_t t1,
         memcpy(v->hops, a.hops, (size_t)v->nhops * sizeof(bq_hop));
 
     v->lost_ns = lost_in(t, t0, t1);
-    v->confidence_high = v->lost_ns == 0 && v->unexplained_ns * 10 <= v->delay_ns;
+    /* HIGH needs a complete trace, little unexplained time, and - when a
+     * culprit is named - one that explains a real share (>= 20%) of the
+     * hold-up. A slow cycle whose top "culprit" took 1% of it is not a
+     * confident answer, it is jitter or the victim's own server doing work. */
+    v->confidence_high = v->lost_ns == 0 && v->unexplained_ns * 10 <= v->delay_ns &&
+                         (v->culprit < 0 || v->culprit_ns * 5 >= v->delay_ns);
 
     int oom = a.oom;
     free(a.hops);

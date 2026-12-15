@@ -1,0 +1,24 @@
+# A slow cycle that is not anyone's fault: ctrl waits 100 us on iosrv, which
+# is doing its own work except for 1 us when hog (prio 40) preempts it.
+# hog is the only thread to blame, but for 1% of the hold-up, so the verdict
+# must not be HIGH confidence. Single CPU. Times in ns.
+0 0 NAME pid=100 tid=1 name=ctrl
+0 0 NAME pid=200 tid=1 name=iosrv
+0 0 NAME pid=300 tid=1 name=hog
+0 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30
+0 0 STATE pid=200 tid=1 state=RECEIVE prio=30
+0 0 STATE pid=300 tid=1 state=NANOSLEEP prio=40
+0 0 STATE pid=100 tid=1 state=RUNNING prio=30
+100000 0 SEND pid=100 tid=1 rcvid=7 peer=200
+100000 0 STATE pid=100 tid=1 state=SEND prio=30
+100000 0 RECV pid=200 tid=1 rcvid=7 peer=100
+100000 0 STATE pid=100 tid=1 state=REPLY prio=30
+100000 0 STATE pid=200 tid=1 state=RUNNING prio=30
+150000 0 STATE pid=200 tid=1 state=READY prio=30
+150000 0 STATE pid=300 tid=1 state=RUNNING prio=40
+151000 0 STATE pid=300 tid=1 state=NANOSLEEP prio=40
+151000 0 STATE pid=200 tid=1 state=RUNNING prio=30
+200000 0 REPLY pid=200 tid=1 rcvid=7
+200000 0 STATE pid=100 tid=1 state=RUNNING prio=30
+200000 0 STATE pid=200 tid=1 state=RECEIVE prio=30
+250000 0 STATE pid=100 tid=1 state=NANOSLEEP prio=30

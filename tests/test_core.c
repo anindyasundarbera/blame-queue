@@ -197,6 +197,24 @@ static void test_lossy_trace_is_low_confidence(void)
     bq_trace_free(&t);
 }
 
+static void test_weak_culprit_is_low_confidence(void)
+{
+    bq_trace t;
+    load(&t, "weak_culprit.bqt");
+    int ctrl = bq_thread_lookup(&t, "ctrl");
+    CHECK(ctrl >= 0);
+    bq_verdict v;
+    CHECK(bq_solve(&t, ctrl, 0, 250000, &v) == 0);
+    CHECK(v.culprit >= 0 && strcmp(t.threads[v.culprit].name, "hog") == 0);
+    CHECK(v.culprit_ns == 1000);
+    CHECK(v.delay_ns == 100000);
+    CHECK(v.share_pct == 1);
+    CHECK(v.unexplained_ns == 0);
+    CHECK(v.lost_ns == 0);
+    CHECK(!v.confidence_high);
+    bq_trace_free(&t);
+}
+
 /* ctrl -> fs -> disk, and disk is preempted by hog. Two CPUs, with an
  * unrelated busy thread on CPU 1 that must not be charged for time when the
  * waiting thread could not have used CPU 1 anyway... it is charged only in
@@ -328,6 +346,7 @@ int main(int argc, char **argv)
     test_pi_on_has_no_miss();
     test_stats_pi_off();
     test_lossy_trace_is_low_confidence();
+    test_weak_culprit_is_low_confidence();
     test_nested_servers();
     test_fault_injection();
     printf("%d checks, %d failures\n", checks, failures);
