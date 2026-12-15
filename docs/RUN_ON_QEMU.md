@@ -26,13 +26,6 @@ make test                 # host tests first, they must pass
 make qnx                  # -> build/qnx-x86_64/{blame-resmgr,blame,bq-kev,bq-demo,blame-replay,demo.sh}
 ```
 
-Things most likely to need a fix on the first compile, all marked in the code:
-- `bq_kev.c`: the type returned by `traceparser_get_info(..._CYCLES_PER_SEC)`.
-  If it is not text, read it as a number, or just pass `-c` (the script falls
-  back to the running system's clock rate anyway).
-- `blame_resmgr.c`: the `iofunc_mount_t` initialiser and `_client_info`
-  field names, if they differ in the 8.0 headers.
-
 ## 3. Run
 
 Copy `build/qnx-x86_64/` to the target (for example to `/data/home/root/blame`),
