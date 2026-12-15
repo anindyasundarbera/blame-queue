@@ -78,7 +78,9 @@ static void ocb_free(IOFUNC_OCB_T *ocb)
     free(ocb);
 }
 
-static iofunc_funcs_t ocb_funcs = {_IOFUNC_NFUNCS, ocb_calloc, ocb_free};
+static iofunc_funcs_t ocb_funcs = {
+    .nfuncs = _IOFUNC_NFUNCS, .ocb_calloc = ocb_calloc, .ocb_free = ocb_free,
+};
 static iofunc_mount_t mountpoint = {.funcs = &ocb_funcs};
 
 /* ---- who is calling ------------------------------------------------------- */
@@ -87,7 +89,7 @@ static int caller_of(resmgr_context_t *ctp, bq_caller *c)
 {
     struct _client_info *info = NULL;
     memset(c, 0, sizeof(*c));
-    int rc = iofunc_client_info_ext(ctp, 0, &info);
+    int rc = iofunc_client_info_ext(ctp, 0, &info, IOFUNC_CLIENTINFO_GETGROUPS);
     if (rc != EOK)
         return rc;
     c->uid = info->cred.euid;
@@ -113,7 +115,7 @@ union any_msg {
 
 static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
 {
-    int status = iofunc_devctl_default(ctp, msg, ocb);
+    int status = iofunc_devctl_default(ctp, msg, &ocb->hdr);
     if (status != _RESMGR_DEFAULT)
         return status;
 
@@ -191,7 +193,7 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
 
 static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
 {
-    int status = iofunc_read_verify(ctp, msg, ocb, NULL);
+    int status = iofunc_read_verify(ctp, msg, &ocb->hdr, NULL);
     if (status != EOK)
         return status;
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE)

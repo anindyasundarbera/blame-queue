@@ -46,9 +46,10 @@ typedef struct { unsigned nfuncs; int (*read)(resmgr_context_t *, io_read_t *, R
 typedef struct { unsigned flags; unsigned nparts_max; size_t msg_max_size; } resmgr_attr_t;
 void iofunc_func_init(unsigned, resmgr_connect_funcs_t *, unsigned, resmgr_io_funcs_t *);
 void iofunc_attr_init(iofunc_attr_t *, mode_t, iofunc_attr_t *, struct _client_info *);
-int iofunc_devctl_default(resmgr_context_t *, io_devctl_t *, RESMGR_OCB_T *);
-int iofunc_read_verify(resmgr_context_t *, io_read_t *, RESMGR_OCB_T *, int *);
-int iofunc_client_info_ext(resmgr_context_t *, int, struct _client_info **);
+int iofunc_devctl_default(resmgr_context_t *, io_devctl_t *, iofunc_ocb_t *);
+int iofunc_read_verify(resmgr_context_t *, io_read_t *, iofunc_ocb_t *, int *);
+#define IOFUNC_CLIENTINFO_GETGROUPS 0x01
+int iofunc_client_info_ext(resmgr_context_t *, int, struct _client_info **, int);
 int iofunc_client_info_ext_free(struct _client_info **);
 ssize_t resmgr_msgread(resmgr_context_t *, void *, size_t, size_t);
 #endif

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "bq/service.h"
+#include "bq/memfile.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -38,15 +39,14 @@ static void render(const bq_trace *t, const bq_verdict *v, int json, char *buf,
                    size_t len)
 {
     buf[0] = '\0';
-    FILE *f = fmemopen(buf, len, "w");
+    FILE *f = bq_memfile_open();
     if (!f)
         return;
     if (json)
         bq_verdict_json(f, t, v);
     else
         bq_verdict_print(f, t, v);
-    fclose(f);
-    buf[len - 1] = '\0';
+    bq_memfile_take(f, buf, len);
 }
 
 static int covered(const bq_service *s, uint64_t t1)

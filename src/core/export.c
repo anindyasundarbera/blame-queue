@@ -13,6 +13,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "bq/core.h"
+#include "bq/memfile.h"
 
 #include <string.h>
 
@@ -101,11 +102,10 @@ void bq_export_perfetto(FILE *f, const bq_trace *t)
         v.late_ns = ms->done > ms->deadline ? ms->done - ms->deadline : 0;
 
         char text[4096] = "";
-        FILE *mf = fmemopen(text, sizeof(text), "w");
+        FILE *mf = bq_memfile_open();
         if (mf) {
             bq_verdict_print(mf, t, &v);
-            fclose(mf);
-            text[sizeof(text) - 1] = '\0';
+            bq_memfile_take(mf, text, sizeof(text));
         }
         const bq_thread *vt = &t->threads[victim];
         char name[96];
