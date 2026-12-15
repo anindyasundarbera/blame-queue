@@ -138,9 +138,22 @@ static uint64_t charge_ready(const bq_trace *t, acc_t *a, int depth, int waiter,
         }
         total += ov[j];
     }
+    /* A thread running at a lower priority than the waiter cannot be what
+     * keeps it off a CPU: on one CPU it would have been preempted, on SMP it
+     * holds a different CPU (idle threads included). When anything at or above
+     * the waiter's priority was running, charge only those. Without this, a
+     * thread whose RUNNING span is left open by filtered trace events gets an
+     * equal share of the blame. */
+    uint64_t total_hi = 0;
+    for (int j = 0; j < n; j++)
+        if (ov[j] && ovp[j] >= waiter_prio)
+            total_hi += ov[j];
+    const int only_hi = total_hi > 0;
+    if (only_hi)
+        total = total_hi;
     uint64_t explained = 0;
     for (int j = 0; j < n; j++) {
-        if (!ov[j])
+        if (!ov[j] || (only_hi && ovp[j] < waiter_prio))
             continue;
         uint64_t share = total > d ? (uint64_t)((double)ov[j] * d / total) : ov[j];
         if (!share)

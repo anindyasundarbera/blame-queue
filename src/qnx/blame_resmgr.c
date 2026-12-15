@@ -253,7 +253,7 @@ static int timer_tick(message_context_t *ctp, int code, unsigned flags, void *ha
     }
     if (!follow)
         return 0;
-    for (int budget = 20000; budget > 0; budget--) {
+    for (int budget = 1 << 20; budget > 0; budget--) { /* ~1 MB per tick: a converted 5 s demo trace is >1 MB */
         int ch = fgetc(follow);
         if (ch == EOF) {
             clearerr(follow); /* keep following the growing file */
