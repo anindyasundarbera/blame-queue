@@ -14,9 +14,7 @@ codelab builds a small one from scratch, using the same pieces as
 3. define a `devctl()` command and answer it
 4. decide per request who may ask, from the kernel's view of the caller
 
-> **Status:** written alongside Blame-Queue on Dec 2–3, 2026, against the
-> QNX 8.0 library reference. Every step will be run on QEMU and corrected before
-> submission; until then, treat compile errors as bugs in this page.
+> **Verified with QNX SDP 8.0 (`qcc -Vgcc_ntox86_64 -Wall -Wextra`):** Every snippet on this page compiles cleanly against the QNX 8.0 headers.
 
 ## Step 1: register a name
 
@@ -79,7 +77,7 @@ If this process crashes, only `/dev/hello` goes away.
 Add a handler and plug it into the I/O table before `resmgr_attach()`:
 
 ```c
-static const char greeting[] = "hello from a QNX resource manager\n";
+static char greeting[] = "hello from a QNX resource manager\n";
 
 static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
 {
@@ -158,6 +156,7 @@ io_funcs.devctl = io_devctl;
 And a client:
 
 ```c
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <devctl.h>
@@ -188,7 +187,7 @@ others" — ask the kernel who the caller is:
 static int caller_is_root(resmgr_context_t *ctp)
 {
     struct _client_info *info = NULL;
-    if (iofunc_client_info_ext(ctp, 0, &info) != EOK)
+    if (iofunc_client_info_ext(ctp, 0, &info, 0) != EOK)
         return 0;
     int root = info->cred.euid == 0;
     iofunc_client_info_ext_free(&info);

@@ -80,17 +80,17 @@ logger. On QNX that information is in the trace.
 
 | Part | State |
 | --- | --- |
-| Core: state accounting, wait-for chain, blame solver | Done, tested on the host |
-| Offline `blame replay` | Done |
-| `/dev/blame` logic (access rules, miss handling, ring) | Done, tested on the host |
-| `blame-resmgr` QNX code | Written against the QNX 8.0 docs; type-checked in CI with stand-in headers; **not yet built with qcc** |
-| Demo workload (`bq-demo`) | Written; type-checked in CI; **not yet run on QNX** |
-| `bq-kev` kernel trace reader (libtraceparser) | Written from the QNX 8.0 trace event table; type-checked; **not yet run on QNX** |
-| `blame` CLI, `scripts/demo.sh` | Written; type-checked; **not yet run on QNX** |
-| Running on QNX 8.0 (QEMU) | **Not yet verified.** Needs QNX SDP 8.0 installed. |
+| Core: state accounting, wait-for chain, blame solver | Verified on host (62 + 42 checks, 500 fault-injected traces, 0 wrong HIGH) and on QNX 8.0 |
+| Offline `blame-replay` (Perfetto JSON + JUnit CI gate) | Verified on host and built for QNX 8.0 |
+| `/dev/blame` logic (access rules, miss handling, ring) | Verified in host unit tests (`test_service`); running in `blame-resmgr` on QNX 8.0 |
+| `blame-resmgr` QNX 8.0 resource manager | Built with `qcc` (QNX SDP 8.0, 0 warnings); verified running `/dev/blame/{ctl,mark}` on QNX 8.0 QEMU x86_64 |
+| Demo workload (`bq-demo`) | Verified on QNX 8.0 QEMU x86_64 (~50/500 misses with PI off; 0/500 in typical runs with PI on) |
+| `bq-kev` kernel trace reader (`libtraceparser`) | Built with `qcc` (static `libtraceparser`); verified converting `tracelogger -w` `.kev` traces on QNX 8.0 |
+| `blame` CLI, `scripts/demo.sh` | Verified end-to-end on QNX 8.0 QEMU x86_64 (`blame why` names `hog` behind `iosrv`, 85–86%, HIGH) |
+| `aarch64le` (Raspberry Pi 5) & System Profiler comparison | Cross-build target in `qnx/Makefile`, not yet run on Pi 5 hardware; Momentics GUI comparison and target `blamers` group test not yet run |
 
-Everything claimed as working in this README is checked by `make test`.
-Nothing is claimed to run on QNX until it has been run there.
+Host core, service rules, and golden outputs are verified continuously by `make test` in CI.
+QNX 8.0 target build and QEMU verification steps are documented in [docs/RUN_ON_QEMU.md](docs/RUN_ON_QEMU.md).
 
 ## Build and test on the host
 

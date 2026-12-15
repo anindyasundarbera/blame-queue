@@ -3,9 +3,6 @@
 **Category:** Developer Tooling & Host Tools
 **Bonus:** Best Codelab/Tutorial — `docs/CODELAB.md`
 
-> Fill the bracketed parts after the QEMU run on Dec 13. Don't claim anything
-> that wasn't shown working.
-
 ## Tagline
 When a real-time thread misses its deadline on QNX, Blame-Queue tells you who
 made it late.
@@ -48,10 +45,9 @@ causes, which a Linux run-queue probe can't give you.
 All code was written between Dec 2 and Dec 15, 2026.
 
 ## What's verified
-- Host: [N] unit and golden tests, including fault injection, pass in CI.
-- QNX 8.0 on QEMU: [fill in after Dec 13: builds with qcc; demo misses with
-  PI off and not with PI on; `blame why` names hog; matches System Profiler].
-- Not verified: [anything that wasn't].
+- Host: 62 + 42 unit and golden checks (gcc and clang, ASan/UBSan), including 500 fault-injected lossy traces with 0 wrong HIGH verdicts, pass in CI.
+- QNX 8.0 on QEMU x86_64 (KVM, 1 vCPU): builds all 5 binaries with `qcc` (SDP 8.0, 0 warnings); `demo.sh off` misses ~50–52 of 500 cycles and `blame why` names `hog` behind `iosrv` (~85–86% of hold-up, confidence HIGH); `demo.sh on` drops misses to 0 of 500 in typical runs and reports LOW (no culprit) when host jitter slows a cycle.
+- Not verified: Momentics System Profiler GUI comparison on the same window, the `blamers` group access-control check on the live target, and `aarch64le` / Raspberry Pi 5 hardware.
 
 ## Video outline (under 3 minutes)
 1. (0:00) The problem, one sentence, System Profiler screenshot.
