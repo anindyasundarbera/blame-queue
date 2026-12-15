@@ -23,7 +23,7 @@ $(OUT)/blame: $(CORE) src/qnx/blame_cli.c $(HDRS)
 
 $(OUT)/bq-kev: $(CORE) src/qnx/bq_kev.c $(HDRS)
 	@mkdir -p $(OUT)
-	$(QCC) $(CFLAGS) -o $@ $(CORE) src/qnx/bq_kev.c -ltraceparser
+	$(QCC) $(CFLAGS) -o $@ $(CORE) src/qnx/bq_kev.c -Wl,-Bstatic -ltraceparser -Wl,-Bdynamic
 
 $(OUT)/bq-demo: src/qnx/demo/bq_demo.c $(HDRS)
 	@mkdir -p $(OUT)

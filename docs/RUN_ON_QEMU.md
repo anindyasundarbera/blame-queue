@@ -1,8 +1,15 @@
 # Running Blame-Queue on QNX 8.0 (QEMU)
 
-This is the checklist for the first run on a real QNX target. Nothing in it
-has been done yet: the QNX code has only been type-checked against stand-in
-headers. Expect a few compile fixes.
+Checklist for running on a QNX 8.0 QEMU target. Verified on 2026-12-15 with
+SDP 8.0 on Ubuntu 26.04 (QEMU 10.2, KVM, 1 and 2 vCPUs): `demo.sh off` gives
+~50 misses with `blame why` naming hog behind iosrv (HIGH); `demo.sh on` gives
+none.
+
+**No root / no virbr0?** `mkqnximage --run` wants a bridge. Instead build the
+image (`mkqnximage --type=qemu --arch=x86_64 --ssh-ident=$HOME/.ssh/id_ed25519.pub
+--graphics=no`), then from that directory run `scripts/qemu-user-net.sh`
+(user-mode networking). The target's ssh is on localhost:2222:
+`scp -O -P 2222 build/qnx-x86_64/* root@127.0.0.1:/data/home/root/blame/`.
 
 ## 1. Host setup (needs your own QNX sign-in)
 

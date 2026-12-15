@@ -138,9 +138,22 @@ static uint64_t charge_ready(const bq_trace *t, acc_t *a, int depth, int waiter,
         }
         total += ov[j];
     }
+    /* A thread running at a lower priority than the waiter cannot be what
+     * keeps it off a CPU: on one CPU it would have been preempted, on SMP it
+     * holds a different CPU (idle threads included). When anything at or above
+     * the waiter's priority was running, charge only those. Without this, a
+     * thread whose RUNNING span is left open by filtered trace events gets an
+     * equal share of the blame. */
+    uint64_t total_hi = 0;
+    for (int j = 0; j < n; j++)
+        if (ov[j] && ovp[j] >= waiter_prio)
+            total_hi += ov[j];
+    const int only_hi = total_hi > 0;
+    if (only_hi)
+        total = total_hi;
     uint64_t explained = 0;
     for (int j = 0; j < n; j++) {
-        if (!ov[j])
+        if (!ov[j] || (only_hi && ovp[j] < waiter_prio))
             continue;
         uint64_t share = total > d ? (uint64_t)((double)ov[j] * d / total) : ov[j];
         if (!share)
@@ -277,7 +290,12 @@ int bq_solve(const bq_trace *t, int victim, uint64_t t0, uint64_t t1,
         memcpy(v->hops, a.hops, (size_t)v->nhops * sizeof(bq_hop));
 
     v->lost_ns = lost_in(t, t0, t1);
-    v->confidence_high = v->lost_ns == 0 && v->unexplained_ns * 10 <= v->delay_ns;
+    /* HIGH needs a complete trace, little unexplained time, and - when a
+     * culprit is named - one that explains a real share (>= 20%) of the
+     * hold-up. A slow cycle whose top "culprit" took 1% of it is not a
+     * confident answer, it is jitter or the victim's own server doing work. */
+    v->confidence_high = v->lost_ns == 0 && v->unexplained_ns * 10 <= v->delay_ns &&
+                         (v->culprit < 0 || v->culprit_ns * 5 >= v->delay_ns);
 
     int oom = a.oom;
     free(a.hops);

@@ -14,6 +14,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "bq/core.h"
+#include "bq/memfile.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -55,11 +56,10 @@ static int run_check(bq_trace *t, int allow, const char *junit)
         bq_verdict v;
         if (victim >= 0 && bq_solve(t, victim, m->start, m->done, &v) == 0) {
             v.late_ns = m->done > m->deadline ? m->done - m->deadline : 0;
-            FILE *mf = fmemopen(text, sizeof(text), "w");
+            FILE *mf = bq_memfile_open();
             if (mf) {
                 bq_verdict_print(mf, t, &v);
-                fclose(mf);
-                text[sizeof(text) - 1] = '\0';
+                bq_memfile_take(mf, text, sizeof(text));
             }
         } else {
             snprintf(text, sizeof(text), "%s: no trace data for this miss\n", who);
